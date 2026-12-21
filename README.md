@@ -10,6 +10,16 @@ Prefer a no-code editor? Use the [web app](https://www.omnidim.io/).
 pip install omnidimension
 ```
 
+## Let your coding assistant read the docs
+
+Docs MCP lets a coding assistant search the OmniDimension docs and API reference and find the right API call. It needs no sign-in.
+
+```bash
+claude mcp add --transport http omnidim-docs https://docs.omnidim.io/mcp --scope user
+```
+
+For every other client, see the [Docs MCP guide](https://docs.omnidim.io/docs/mcp/docs-server).
+
 ## Authentication
 
 Create an API key in the OmniDimension dashboard and set it as an environment variable.

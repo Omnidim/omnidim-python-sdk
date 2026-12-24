@@ -141,3 +141,27 @@ class TestCalls(WireCase):
         self.assert_sent("GET", "calls/logs/7/events")
         self.client.call.get_call_events(7, user_id=3)
         self.assert_sent("GET", "calls/logs/7/events", params={'user_id': 3})
+
+
+class TestNumbersAndMarkups(WireCase):
+    def test_list_released(self) -> None:
+        self.client.phone_number.list_released()
+        self.assert_sent("GET", "phone_number/released", params={'pageno': 1, 'pagesize': 50})
+        self.client.phone_number.list_released(days=7, page=2, page_size=5, user_id=3)
+        self.assert_sent("GET", "phone_number/released",
+                         params={'days': 7, 'pageno': 2, 'pagesize': 5, 'user_id': 3})
+
+    def test_list_markups(self) -> None:
+        self.client.reseller.list_markups()
+        self.assert_sent("GET", "reseller/markups")
+
+    def test_set_markup(self) -> None:
+        self.client.reseller.set_markup("p", 0)
+        self.assert_sent("POST", "reseller/markups", json_data={'product': 'p', 'percent': 0})
+        self.client.reseller.set_markup("p", 12.5, organization_id=8)
+        self.assert_sent("POST", "reseller/markups",
+                         json_data={'product': 'p', 'percent': 12.5, 'organization_id': 8})
+
+    def test_remove_markup(self) -> None:
+        self.client.reseller.remove_markup(4)
+        self.assert_sent("POST", "reseller/markups/remove", json_data={'id': 4})

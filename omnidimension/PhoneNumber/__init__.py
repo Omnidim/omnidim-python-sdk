@@ -215,6 +215,22 @@ class PhoneNumber():
             data["user_id"] = user_id
 
         return self.client.post("phone_number/detach", data=data)
+
+    def import_number(self, provider: str, phone_number: str,
+                      details: Optional[Dict[str, Any]] = None, name: Optional[str] = None,
+                      agent_id: Optional[int] = None,
+                      user_id: Optional[int] = None) -> Dict[str, Any]:
+        if not provider:
+            raise ValueError("provider is required.")
+        if not phone_number:
+            raise ValueError("phone_number is required.")
+
+        data = {"provider": provider, "phone_number": phone_number}
+        optional = {provider: details, "name": name, "agent_id": agent_id, "user_id": user_id}
+        data.update({k: v for k, v in optional.items() if v is not None})
+
+        return self.client.post("phone_number/import", data=data)
+
     def import_twilio(self, phone_number, account_sid, account_token, name=None):
         """
         Import a number you already own on Twilio.

@@ -56,6 +56,28 @@ client.call.dispatch_call(agent_id=agent["json"]["id"], to_number="+14155550123"
 
 If an agent has no number attached yet, pass `from_number_id` with an ID from `client.phone_number.list()`.
 
+## Import a phone number
+
+`list_phone_number_providers()` names each provider and the fields it needs. Pass those fields to `import_number()`:
+
+```python
+providers = client.providers.list_phone_number_providers()
+
+number = client.phone_number.import_number(
+    "ringcentral",
+    "+12025550123",
+    {
+        "authorization_id": "803000000001",
+        "password": "YOUR_SIP_PASSWORD",
+        "outbound_proxy": "sip60.ringcentral.com:5090",
+    },
+    name="Front desk",
+    agent_id=123,
+)
+```
+
+A RingCentral import waits for RingCentral to accept the details. It can take over a minute.
+
 ## Error handling
 
 Failed requests raise `APIError` with `status_code` and a message.

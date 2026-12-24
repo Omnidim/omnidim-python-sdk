@@ -201,9 +201,9 @@ class TestWorkflow(WireCase):
 
 class TestWhatsAppNumbers(WireCase):
     def test_create_template(self) -> None:
-        self.client.whatsapp.create_template(1, "n", "en", "UTILITY", "Hi", footer="f")
+        self.client.whatsapp.create_template(1, "n", "en", "utility", "Hi", footer="f")
         self.assert_sent("POST", "whatsapp/numbers/1/templates", json_data={
-            'name': 'n', 'language': 'en', 'category': 'UTILITY', 'body': 'Hi', 'footer': 'f'})
+            'name': 'n', 'language': 'en', 'category': 'utility', 'body': 'Hi', 'footer': 'f'})
 
     def test_delete_template(self) -> None:
         self.client.whatsapp.delete_template(1, 2)
@@ -241,3 +241,25 @@ class TestWhatsAppNumbers(WireCase):
         self.assert_sent("GET", "whatsapp/numbers/1/insights")
         self.client.whatsapp.get_number_insights(1, days=7)
         self.assert_sent("GET", "whatsapp/numbers/1/insights", params={'days': 7})
+
+
+class TestOmittedUserId(WireCase):
+    def test_user_id_is_left_off_the_wire(self) -> None:
+        cases = [
+            (lambda: self.client.agent.unpublish(1), {}),
+            (lambda: self.client.agent.publish_version(1, 2), {}),
+            (lambda: self.client.bulk_call.update_report_variables(1, []),
+             {'json_data': {'variable_config': []}}),
+            (lambda: self.client.caller_memory.get_caller(4), {}),
+            (lambda: self.client.integrations.list_calendly_event_types(2), {}),
+            (lambda: self.client.integrations.update_calendly_integration(2, "u"),
+             {'json_data': {'event_type_uri': 'u'}}),
+            (lambda: self.client.workflow.cancel_executions(1, [4]),
+             {'json_data': {'execution_ids': [4]}}),
+        ]
+        for send, expected in cases:
+            send()
+            call = self.request.call_args
+            with self.subTest(path=call.args[1]):
+                sent = {k: v for k, v in call.kwargs.items() if v not in (None, {})}
+                self.assertEqual(sent, expected)

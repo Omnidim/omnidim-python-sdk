@@ -1,3 +1,6 @@
+from typing import Any, Dict, Optional
+
+
 
 class Integrations():
     def __init__(self, client):
@@ -424,4 +427,22 @@ class Integrations():
             raise ValueError("Integration ID must be a positive integer.")
             
         return self.client.delete(f"agents/{agent_id}/integrations/{integration_id}")
-    
+
+    def get_integration(self, integration_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'user_id': user_id} if user_id is not None else None
+        return self.client.get(f"integrations/{integration_id}", params=params)
+
+    def list_calendly_event_types(self, integration_id: int,
+                                  user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'user_id': user_id} if user_id is not None else None
+        return self.client.get(f"integrations/{integration_id}/calendly-event-types",
+                               params=params)
+
+    def update_calendly_integration(self, integration_id: int, event_type_uri: str,
+                                    user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'user_id': user_id} if user_id is not None else None
+        return self.client.patch(f"integrations/calendly/{integration_id}",
+                                 data={'event_type_uri': event_type_uri}, params=params)
+
+    def update_custom_api_integration(self, integration_id: int, **fields: Any) -> Dict[str, Any]:
+        return self.client.patch(f"integrations/custom-api/{integration_id}", data=fields)

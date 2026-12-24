@@ -165,3 +165,25 @@ class TestNumbersAndMarkups(WireCase):
     def test_remove_markup(self) -> None:
         self.client.reseller.remove_markup(4)
         self.assert_sent("POST", "reseller/markups/remove", json_data={'id': 4})
+
+
+class TestIntegrations(WireCase):
+    def test_get_integration(self) -> None:
+        self.client.integrations.get_integration(2)
+        self.assert_sent("GET", "integrations/2")
+        self.client.integrations.get_integration(2, user_id=3)
+        self.assert_sent("GET", "integrations/2", params={'user_id': 3})
+
+    def test_list_calendly_event_types(self) -> None:
+        self.client.integrations.list_calendly_event_types(2, user_id=3)
+        self.assert_sent("GET", "integrations/2/calendly-event-types", params={'user_id': 3})
+
+    def test_update_calendly_integration(self) -> None:
+        self.client.integrations.update_calendly_integration(2, "u", user_id=3)
+        self.assert_sent("PATCH", "integrations/calendly/2",
+                         json_data={'event_type_uri': 'u'}, params={'user_id': 3})
+
+    def test_update_custom_api_integration(self) -> None:
+        self.client.integrations.update_custom_api_integration(2, url="u", headers=[])
+        self.assert_sent("PATCH", "integrations/custom-api/2",
+                         json_data={'url': 'u', 'headers': []})

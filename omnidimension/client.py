@@ -51,6 +51,7 @@ class Client(object):
         self._agent = None
         self._bulk_call = None
         self._call = None
+        self._caller_memory = None
         self._chat = None
         self._integrations = None
         self._workflow = None
@@ -223,6 +224,13 @@ class Client(object):
             from .Chat import Chat
             self._chat = Chat(self)
         return self._chat
+
+    @property
+    def caller_memory(self):
+        if self._caller_memory is None:
+            from .CallerMemory import CallerMemory
+            self._caller_memory = CallerMemory(self)
+        return self._caller_memory
 
     @property
     def integrations(self):

@@ -44,3 +44,16 @@ class TestChat(WireCase):
     def test_get_session(self) -> None:
         self.client.chat.get_session(9)
         self.assert_sent("GET", "chat/sessions/9")
+
+
+class TestCallerMemory(WireCase):
+    def test_list_callers_sends_only_given_filters(self) -> None:
+        self.client.caller_memory.list_callers()
+        self.assert_sent("GET", "caller_memory/callers")
+        self.client.caller_memory.list_callers(q="a", conflicts="1", offset=0, user_id=3)
+        self.assert_sent("GET", "caller_memory/callers",
+                         params={'q': 'a', 'conflicts': '1', 'offset': 0, 'user_id': 3})
+
+    def test_get_caller(self) -> None:
+        self.client.caller_memory.get_caller(4, user_id=3)
+        self.assert_sent("GET", "caller_memory/callers/4", params={'user_id': 3})

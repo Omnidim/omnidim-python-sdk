@@ -57,3 +57,38 @@ class TestCallerMemory(WireCase):
     def test_get_caller(self) -> None:
         self.client.caller_memory.get_caller(4, user_id=3)
         self.assert_sent("GET", "caller_memory/callers/4", params={'user_id': 3})
+
+
+class TestAccount(WireCase):
+    def test_get_plan_and_addons(self) -> None:
+        self.client.account.get_plan_and_addons()
+        self.assert_sent("GET", "account/plan")
+        self.client.account.get_plan_and_addons(user_id=3)
+        self.assert_sent("GET", "account/plan", params={'user_id': 3})
+
+    def test_get_balance_history(self) -> None:
+        self.client.account.get_balance_history()
+        self.assert_sent("GET", "account/balance/history", params={'pageno': 1, 'pagesize': 50})
+        self.client.account.get_balance_history("2026-01-01", "2026-01-31", page=2, page_size=10)
+        self.assert_sent("GET", "account/balance/history", params={
+            'date_from': '2026-01-01', 'date_to': '2026-01-31', 'pageno': 2, 'pagesize': 10})
+
+    def test_list_payments(self) -> None:
+        self.client.account.list_payments(page=2)
+        self.assert_sent("GET", "account/payments", params={'pageno': 2, 'pagesize': 50})
+
+    def test_get_referrals(self) -> None:
+        self.client.account.get_referrals()
+        self.assert_sent("GET", "referrals")
+
+    def test_list_support_cases(self) -> None:
+        self.client.account.list_support_cases()
+        self.assert_sent("GET", "support/cases", params={'pageno': 1, 'pagesize': 30})
+
+    def test_get_support_case(self) -> None:
+        self.client.account.get_support_case("CS-1")
+        self.assert_sent("GET", "support/cases/CS-1")
+
+    def test_get_public_pricing(self) -> None:
+        self.client.account.get_public_pricing()
+        self.assert_sent("GET", "pricing")

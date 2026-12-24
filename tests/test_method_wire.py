@@ -4,18 +4,14 @@ from unittest.mock import Mock
 from omnidimension import Client
 
 
-def make_client() -> Client:
-    client = Client('x' * 12)
-    client.request = Mock(return_value={"status": 200, "json": {}})
-    return client
-
-
 class WireCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.client = make_client()
+        self.client = Client('x' * 12)
+        self.request = Mock(return_value={"status": 200, "json": {}})
+        self.client.request = self.request
 
     def assert_sent(self, method: str, path: str, **expected: object) -> None:
-        call = self.client.request.call_args
+        call = self.request.call_args
         self.assertEqual(call.args, (method, path))
         sent = {k: v for k, v in call.kwargs.items() if v not in (None, {})}
         self.assertEqual(sent, expected)

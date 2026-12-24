@@ -1,7 +1,6 @@
 from typing import Any, Dict, Optional
 
 
-
 class Agent():
     def __init__(self, client):
         """

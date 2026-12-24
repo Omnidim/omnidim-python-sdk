@@ -1,7 +1,6 @@
 from typing import Any, Dict, Optional
 
 
-
 class Integrations():
     def __init__(self, client):
         """

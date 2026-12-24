@@ -1,7 +1,5 @@
-from typing import Any, Dict, Optional
-
-
 import os
+from typing import Any, Dict, Optional
 
 
 def _usage_window(month, date_from, date_to):

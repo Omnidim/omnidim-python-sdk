@@ -29,8 +29,9 @@ class TestImportNumber(unittest.TestCase):
             'ringcentral': RINGCENTRAL, 'name': 'Front desk', 'agent_id': 123, 'user_id': 9})
 
     def test_only_given_fields_are_sent(self) -> None:
-        self.client.phone_number.import_number("voicelink", "+911234567890")
+        reply = self.client.phone_number.import_number("voicelink", "+911234567890")
         self.assertEqual(self.sent(), {'provider': 'voicelink', 'phone_number': '+911234567890'})
+        self.assertEqual(reply["json"], {"id": 3360})
 
     def test_provider_and_number_are_required(self) -> None:
         with self.assertRaisesRegex(ValueError, "provider is required"):

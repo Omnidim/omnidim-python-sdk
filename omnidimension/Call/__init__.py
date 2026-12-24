@@ -1,3 +1,5 @@
+from typing import Any, Dict, Optional
+
 
 class Call():
     def __init__(self, client):
@@ -74,4 +76,7 @@ class Call():
             dict: Response containing the call log details.
         """
         return self.client.get(f"calls/logs/{call_log_id}")
-    
+
+    def get_call_events(self, call_log_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'user_id': user_id} if user_id is not None else None
+        return self.client.get(f"calls/logs/{call_log_id}/events", params=params)

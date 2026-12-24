@@ -1,3 +1,6 @@
+from typing import Any, Dict, List, Optional
+
+
 def _params(user_id=None, **query):
     """Only the query parts given, so an omitted option falls back to the API default."""
     params = {k: v for k, v in query.items() if v is not None}
@@ -261,3 +264,16 @@ class Workflow():
         """
         return self.client.get(f"workflows/{workflow_id}/executions/{execution_id}",
                                params=_params(user_id))
+
+    def list_executions(self, workflow_id: int, state: Optional[str] = None,
+                        call_sid: Optional[str] = None, limit: Optional[int] = None,
+                        user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = _params(user_id, state=state, call_sid=call_sid, limit=limit)
+        return self.client.get(f"workflows/{workflow_id}/executions", params=params)
+
+    def cancel_executions(self, workflow_id: int, execution_ids: List[int],
+                          user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'execution_ids': execution_ids}
+        if user_id is not None:
+            data['user_id'] = user_id
+        return self.client.post(f"workflows/{workflow_id}/executions/cancel", data=data)

@@ -1,4 +1,5 @@
 import os
+from typing import Any, Dict, Optional
 
 
 def _usage_window(month, date_from, date_to):
@@ -675,3 +676,16 @@ class Reseller():
         """
         return self.client.post("reseller/users/api-keys/revoke",
                                 data={'user_id': user_id, 'api_key_id': api_key_id})
+
+    def list_markups(self) -> Dict[str, Any]:
+        return self.client.get("reseller/markups")
+
+    def set_markup(self, product: str, percent: float,
+                   organization_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'product': product, 'percent': percent}
+        if organization_id is not None:
+            data['organization_id'] = organization_id
+        return self.client.post("reseller/markups", data=data)
+
+    def remove_markup(self, id: int) -> Dict[str, Any]:
+        return self.client.post("reseller/markups/remove", data={'id': id})

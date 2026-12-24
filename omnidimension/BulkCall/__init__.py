@@ -1,3 +1,6 @@
+from typing import Any, Dict, List, Optional
+
+
 class BulkCall():
     def __init__(self, client):
         """
@@ -466,3 +469,19 @@ class BulkCall():
 
         return self.client.put(f"calls/bulk_call/{bulk_call_id}/daily-time-control",
                                data=data)
+
+    def cancel_retries(self, bulk_call_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'user_id': user_id} if user_id is not None else {}
+        return self.client.post(f"calls/bulk_call/{bulk_call_id}/cancel_retries", data=data)
+
+    def update_auto_retry(self, bulk_call_id: int, auto_retry: bool,
+                          **fields: Any) -> Dict[str, Any]:
+        data = {'auto_retry': auto_retry, **fields}
+        return self.client.put(f"calls/bulk_call/{bulk_call_id}/auto_retry", data=data)
+
+    def update_report_variables(self, bulk_call_id: int, variable_config: List[Dict[str, Any]],
+                                user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'variable_config': variable_config}
+        if user_id is not None:
+            data['user_id'] = user_id
+        return self.client.put(f"calls/bulk_call/{bulk_call_id}/report_variables", data=data)

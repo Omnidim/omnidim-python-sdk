@@ -1,3 +1,6 @@
+from typing import Any, Dict, List, Optional
+
+
 class WhatsApp():
     def __init__(self, client):
         """
@@ -210,3 +213,36 @@ class WhatsApp():
     def cancel_campaign(self, campaign_id):
         """Stop a campaign for good. Contacts not yet sent are not sent."""
         return self.client.post(f"whatsapp/campaigns/{campaign_id}/cancel")
+
+    def create_template(self, number_id: int, name: str, language: str, category: str, body: str,
+                        **fields: Any) -> Dict[str, Any]:
+        data = {'name': name, 'language': language, 'category': category, 'body': body,
+                **fields}
+        return self.client.post(f"whatsapp/numbers/{number_id}/templates", data=data)
+
+    def delete_template(self, number_id: int, template_id: int) -> Dict[str, Any]:
+        return self.client.delete(f"whatsapp/numbers/{number_id}/templates/{template_id}")
+
+    def get_number_settings(self, number_id: int) -> Dict[str, Any]:
+        return self.client.get(f"whatsapp/numbers/{number_id}/settings")
+
+    def update_number_settings(self, number_id: int, **fields: Any) -> Dict[str, Any]:
+        return self.client.patch(f"whatsapp/numbers/{number_id}/settings", data=fields)
+
+    def register_number(self, number_id: int, pin: str) -> Dict[str, Any]:
+        return self.client.post(f"whatsapp/numbers/{number_id}/register", data={'pin': pin})
+
+    def list_blocked_contacts(self, number_id: int) -> Dict[str, Any]:
+        return self.client.get(f"whatsapp/numbers/{number_id}/blocked")
+
+    def block_contacts(self, number_id: int, customers: List[str]) -> Dict[str, Any]:
+        return self.client.post(f"whatsapp/numbers/{number_id}/blocked",
+                                data={'customers': customers})
+
+    def unblock_contacts(self, number_id: int, customers: List[str]) -> Dict[str, Any]:
+        return self.client.post(f"whatsapp/numbers/{number_id}/blocked/remove",
+                                data={'customers': customers})
+
+    def get_number_insights(self, number_id: int, days: Optional[int] = None) -> Dict[str, Any]:
+        return self.client.get(f"whatsapp/numbers/{number_id}/insights",
+                               params=self._params(days=days))

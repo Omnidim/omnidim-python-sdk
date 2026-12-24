@@ -1,3 +1,6 @@
+from typing import Any, Dict, Optional
+
+
 class Account():
     def __init__(self, client):
         """
@@ -43,3 +46,31 @@ class Account():
             print(wallet["balance"]["amount"], wallet["estimated_minutes_remaining"])
         """
         return self.client.get("account/balance")
+
+    def get_plan_and_addons(self, user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'user_id': user_id} if user_id is not None else None
+        return self.client.get("account/plan", params=params)
+
+    def get_balance_history(self, date_from: Optional[str] = None, date_to: Optional[str] = None,
+                            page: int = 1, page_size: int = 50) -> Dict[str, Any]:
+        params = {'pageno': page, 'pagesize': page_size}
+        window = {'date_from': date_from, 'date_to': date_to}
+        params.update({k: v for k, v in window.items() if v is not None})
+        return self.client.get("account/balance/history", params=params)
+
+    def list_payments(self, page: int = 1, page_size: int = 50) -> Dict[str, Any]:
+        return self.client.get("account/payments",
+                               params={'pageno': page, 'pagesize': page_size})
+
+    def get_referrals(self) -> Dict[str, Any]:
+        return self.client.get("referrals")
+
+    def list_support_cases(self, page: int = 1, page_size: int = 30) -> Dict[str, Any]:
+        return self.client.get("support/cases",
+                               params={'pageno': page, 'pagesize': page_size})
+
+    def get_support_case(self, case_number: str) -> Dict[str, Any]:
+        return self.client.get(f"support/cases/{case_number}")
+
+    def get_public_pricing(self) -> Dict[str, Any]:
+        return self.client.get("pricing")

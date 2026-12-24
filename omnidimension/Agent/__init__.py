@@ -1,3 +1,5 @@
+from typing import Any, Dict, Optional
+
 
 class Agent():
     def __init__(self, client):
@@ -348,3 +350,25 @@ class Agent():
         """
         params = {'user_id': user_id} if user_id is not None else None
         return self.client.delete(f"agents/{agent_id}/post-call-actions/{action_id}", params=params)
+
+    def publish(self, agent_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'user_id': user_id} if user_id is not None else {}
+        return self.client.post(f"agents/{agent_id}/publish", data=data)
+
+    def unpublish(self, agent_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'user_id': user_id} if user_id is not None else {}
+        return self.client.post(f"agents/{agent_id}/unpublish", data=data)
+
+    def publish_version(self, agent_id: int, version_number: int,
+                        user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'user_id': user_id} if user_id is not None else {}
+        return self.client.post(f"agents/{agent_id}/versions/{version_number}/publish", data=data)
+
+    def create_demo_link(self, agent_id: int, name: str, description: Optional[str] = None,
+                         user_id: Optional[int] = None) -> Dict[str, Any]:
+        data = {'name': name}
+        if description is not None:
+            data['description'] = description
+        if user_id is not None:
+            data['user_id'] = user_id
+        return self.client.post(f"agents/{agent_id}/demo_links", data=data)

@@ -1,3 +1,6 @@
+from typing import Any, Dict, Optional
+
+
 class PhoneNumber():
     def __init__(self, client):
         """
@@ -329,3 +332,10 @@ class PhoneNumber():
         data.update({k: v for k, v in optional.items() if v is not None})
 
         return self.client.post("phone_number/import/sip", data=data)
+
+    def list_released(self, days: Optional[int] = None, page: int = 1, page_size: int = 50,
+                      user_id: Optional[int] = None) -> Dict[str, Any]:
+        params = {'pageno': page, 'pagesize': page_size}
+        optional = {'days': days, 'user_id': user_id}
+        params.update({k: v for k, v in optional.items() if v is not None})
+        return self.client.get("phone_number/released", params=params)

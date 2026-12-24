@@ -1,3 +1,5 @@
+from typing import Any, Dict
+
 from ..client import APIError
 
 class Providers:
@@ -129,6 +131,9 @@ class Providers:
         """
         response = self.client.get("providers/all")
         return response['json']
+
+    def list_phone_number_providers(self) -> Dict[str, Any]:
+        return self.client.get("providers/phone_numbers")['json']
 
     def get_voice(self, voice_id):
         """

@@ -187,3 +187,17 @@ class TestIntegrations(WireCase):
         self.client.integrations.update_custom_api_integration(2, url="u", headers=[])
         self.assert_sent("PATCH", "integrations/custom-api/2",
                          json_data={'url': 'u', 'headers': []})
+
+
+class TestWorkflow(WireCase):
+    def test_list_executions(self) -> None:
+        self.client.workflow.list_executions(1)
+        self.assert_sent("GET", "workflows/1/executions")
+        self.client.workflow.list_executions(1, state="failed", call_sid="c", limit=5, user_id=3)
+        self.assert_sent("GET", "workflows/1/executions", params={
+            'state': 'failed', 'call_sid': 'c', 'limit': 5, 'user_id': 3})
+
+    def test_cancel_executions(self) -> None:
+        self.client.workflow.cancel_executions(1, [4, 5], user_id=3)
+        self.assert_sent("POST", "workflows/1/executions/cancel",
+                         json_data={'execution_ids': [4, 5], 'user_id': 3})

@@ -92,3 +92,26 @@ class TestAccount(WireCase):
     def test_get_public_pricing(self) -> None:
         self.client.account.get_public_pricing()
         self.assert_sent("GET", "pricing")
+
+
+class TestAgent(WireCase):
+    def test_publish(self) -> None:
+        self.client.agent.publish(1)
+        self.assert_sent("POST", "agents/1/publish")
+        self.client.agent.publish(1, user_id=3)
+        self.assert_sent("POST", "agents/1/publish", json_data={'user_id': 3})
+
+    def test_unpublish(self) -> None:
+        self.client.agent.unpublish(1, user_id=3)
+        self.assert_sent("POST", "agents/1/unpublish", json_data={'user_id': 3})
+
+    def test_publish_version(self) -> None:
+        self.client.agent.publish_version(1, 2, user_id=3)
+        self.assert_sent("POST", "agents/1/versions/2/publish", json_data={'user_id': 3})
+
+    def test_create_demo_link(self) -> None:
+        self.client.agent.create_demo_link(1, "Demo")
+        self.assert_sent("POST", "agents/1/demo_links", json_data={'name': 'Demo'})
+        self.client.agent.create_demo_link(1, "Demo", description="d", user_id=3)
+        self.assert_sent("POST", "agents/1/demo_links",
+                         json_data={'name': 'Demo', 'description': 'd', 'user_id': 3})

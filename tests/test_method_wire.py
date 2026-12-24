@@ -201,3 +201,47 @@ class TestWorkflow(WireCase):
         self.client.workflow.cancel_executions(1, [4, 5], user_id=3)
         self.assert_sent("POST", "workflows/1/executions/cancel",
                          json_data={'execution_ids': [4, 5], 'user_id': 3})
+
+
+class TestWhatsAppNumbers(WireCase):
+    def test_create_template(self) -> None:
+        self.client.whatsapp.create_template(1, "n", "en", "UTILITY", "Hi", footer="f")
+        self.assert_sent("POST", "whatsapp/numbers/1/templates", json_data={
+            'name': 'n', 'language': 'en', 'category': 'UTILITY', 'body': 'Hi', 'footer': 'f'})
+
+    def test_delete_template(self) -> None:
+        self.client.whatsapp.delete_template(1, 2)
+        self.assert_sent("DELETE", "whatsapp/numbers/1/templates/2")
+
+    def test_get_number_settings(self) -> None:
+        self.client.whatsapp.get_number_settings(1)
+        self.assert_sent("GET", "whatsapp/numbers/1/settings")
+
+    def test_update_number_settings_keeps_false(self) -> None:
+        self.client.whatsapp.update_number_settings(1, agent_replies=False)
+        self.assert_sent("PATCH", "whatsapp/numbers/1/settings",
+                         json_data={'agent_replies': False})
+
+    def test_register_number(self) -> None:
+        self.client.whatsapp.register_number(1, "123456")
+        self.assert_sent("POST", "whatsapp/numbers/1/register", json_data={'pin': '123456'})
+
+    def test_list_blocked_contacts(self) -> None:
+        self.client.whatsapp.list_blocked_contacts(1)
+        self.assert_sent("GET", "whatsapp/numbers/1/blocked")
+
+    def test_block_contacts(self) -> None:
+        self.client.whatsapp.block_contacts(1, ["+15551234567"])
+        self.assert_sent("POST", "whatsapp/numbers/1/blocked",
+                         json_data={'customers': ['+15551234567']})
+
+    def test_unblock_contacts(self) -> None:
+        self.client.whatsapp.unblock_contacts(1, ["+15551234567"])
+        self.assert_sent("POST", "whatsapp/numbers/1/blocked/remove",
+                         json_data={'customers': ['+15551234567']})
+
+    def test_get_number_insights(self) -> None:
+        self.client.whatsapp.get_number_insights(1)
+        self.assert_sent("GET", "whatsapp/numbers/1/insights")
+        self.client.whatsapp.get_number_insights(1, days=7)
+        self.assert_sent("GET", "whatsapp/numbers/1/insights", params={'days': 7})

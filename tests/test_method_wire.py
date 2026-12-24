@@ -115,3 +115,29 @@ class TestAgent(WireCase):
         self.client.agent.create_demo_link(1, "Demo", description="d", user_id=3)
         self.assert_sent("POST", "agents/1/demo_links",
                          json_data={'name': 'Demo', 'description': 'd', 'user_id': 3})
+
+
+class TestCalls(WireCase):
+    def test_cancel_retries(self) -> None:
+        self.client.bulk_call.cancel_retries(1)
+        self.assert_sent("POST", "calls/bulk_call/1/cancel_retries")
+        self.client.bulk_call.cancel_retries(1, user_id=3)
+        self.assert_sent("POST", "calls/bulk_call/1/cancel_retries", json_data={'user_id': 3})
+
+    def test_update_auto_retry(self) -> None:
+        self.client.bulk_call.update_auto_retry(1, False)
+        self.assert_sent("PUT", "calls/bulk_call/1/auto_retry", json_data={'auto_retry': False})
+        self.client.bulk_call.update_auto_retry(1, True, retry_on=['busy'], user_id=3)
+        self.assert_sent("PUT", "calls/bulk_call/1/auto_retry",
+                         json_data={'auto_retry': True, 'retry_on': ['busy'], 'user_id': 3})
+
+    def test_update_report_variables_can_clear(self) -> None:
+        self.client.bulk_call.update_report_variables(1, [], user_id=3)
+        self.assert_sent("PUT", "calls/bulk_call/1/report_variables",
+                         json_data={'variable_config': [], 'user_id': 3})
+
+    def test_get_call_events(self) -> None:
+        self.client.call.get_call_events(7)
+        self.assert_sent("GET", "calls/logs/7/events")
+        self.client.call.get_call_events(7, user_id=3)
+        self.assert_sent("GET", "calls/logs/7/events", params={'user_id': 3})

@@ -34,7 +34,35 @@ jobs:
       # user does, so a broken setup.py fails here too.
       - run: pip install --upgrade pip && pip install -e . && pip install pyyaml
       - run: python -m unittest discover -s tests -v
+      - name: Write the methods the published spec added
+        if: github.event_name != 'pull_request'
+        run: python scripts/add_methods.py
+      - name: Mint an installation token
+        id: token
+        if: github.event_name != 'pull_request'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: "4881703"
+          private-key: ${{ secrets.SPEC_BOT_PRIVATE_KEY }}
+      - name: Open a pull request with the new methods
+        if: github.event_name != 'pull_request'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ steps.token.outputs.token }}
+          add-paths: omnidimension
+          branch: chore/add-methods
+          delete-branch: true
+          commit-message: "feat: add methods for new API operations"
+          title: "feat: add methods for new API operations"
+          body: |
+            The published OpenAPI spec has operations this SDK had no method
+            for. This adds them.
+
+            A person merges this. Read each new method name first, because a
+            released name cannot change. The run log lists the operations that
+            need a method written by hand, and why.
       - name: Check the SDK against the published spec
+        if: ${{ !cancelled() }}
         run: python scripts/check_spec.py
 
       # A red run nobody opens is how this drifted in the first place, so a

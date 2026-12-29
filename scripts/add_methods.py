@@ -18,7 +18,7 @@ RETRY_KEY = "Idempotency-Key"
 VERBS = ("get", "post", "put", "patch", "delete")
 PYTHON_TYPES = {"integer": "int", "string": "str", "number": "float", "boolean": "bool",
                 "array": "List[Any]", "object": "Dict[str, Any]"}
-USED_IN_A_METHOD = {"self", "data", "params", "headers", "quote", "k", "v"}
+USED_IN_A_METHOD = {"self", "data", "params", "headers", "quote"}
 TYPING_IMPORT = re.compile(r"^from typing import (.+)$", re.M)
 
 
@@ -86,12 +86,12 @@ def why_by_hand(spec: dict, verb: str, path: str, operation: dict, inputs: list[
         return f"it sends {', '.join(content)}"
     if content and not any(i.place == "body" for i in inputs):
         return "its body has no named fields"
-    if content and verb == "delete":
-        return "a delete here cannot send a body"
+    if content and verb in ("get", "delete"):
+        return f"a {verb} here cannot send a body"
     if len({i.argument for i in inputs}) < len(inputs):
         return "two inputs share a name"
     for one in inputs:
-        if one.place not in ("path", "query", "body") and one.name != RETRY_KEY:
+        if one.place not in ("path", "query", "body") and (one.place, one.name) != ("header", RETRY_KEY):
             return f"it reads the {one.name} {one.place}"
         if one.place == "path" and one.python_type not in ("int", "str"):
             return f"{one.name} is not a plain id"
@@ -166,6 +166,17 @@ def operations(spec: dict):
                 yield check_spec.normalise(verb, path), verb, path, item, operation
 
 
+def usual_method(spec: dict, name: str, verb: str, path: str, item: dict, operation: dict) -> tuple[str, str | None]:
+    try:
+        inputs = inputs_of(spec, item, operation)
+        reason = why_by_hand(spec, verb, path, operation, inputs)
+        method = "" if reason else method_source(name, verb, path, inputs)
+        compile(f"class Resource:\n{method or '    pass'}", name, "exec")
+    except (AttributeError, KeyError, SyntaxError, TypeError) as error:
+        return "", f"it could not be read ({error})"
+    return method, reason
+
+
 def add_missing(spec: dict) -> Result:
     result = Result()
     methods = check_spec.sdk_methods()
@@ -180,19 +191,15 @@ def add_missing(spec: dict) -> Result:
         if section not in sections:
             result.by_hand.append(f'{operation_id}: no class holds the "{section}" section yet')
             continue
-        inputs = inputs_of(spec, item, operation)
         resource = getattr(client, sections[section])
         method_called = method_name(sections[section], operation_id)
         name = f"{sections[section]}.{method_called}"
-        reason = why_by_hand(spec, verb, path, operation, inputs)
-        if not reason and keyword.iskeyword(method_called):
-            reason = f"{method_called} cannot be a method name"
+        method, reason = usual_method(spec, method_called, verb, path, item, operation)
         if not reason and (hasattr(resource, method_called) or name in taken):
             reason = f"{name} already exists"
         if reason:
             result.by_hand.append(f"{operation_id}: write it by hand, {reason}")
             continue
-        method = method_source(method_called, verb, path, inputs)
         file = Path(inspect.getfile(type(resource)))
         file.write_text(with_imports(file.read_text().rstrip() + "\n\n" + method, method))
         taken.add(name)

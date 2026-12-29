@@ -61,6 +61,8 @@ class TestByHand(unittest.TestCase):
             ("cannot send a body", [text], {"verb": "delete"}),
             ("no named fields", [], {}),
             ("X-Mode header", [text, Input("X-Mode", "header", False, {})], {}),
+            ("Idempotency-Key cookie", [text, Input("Idempotency-Key", "cookie", True, {})], {}),
+            ("a get here cannot", [text], {"verb": "get"}),
             ("tenant cookie", [text, Input("tenant", "cookie", True, {})], {}),
             ("cannot be an argument name", [Input("from", "body", True, {})], {}),
             ("cannot be an argument name", [text, Input("self", "query", True, {})], {}),
@@ -85,6 +87,19 @@ class TestReadingTheSpec(unittest.TestCase):
         found = add_methods.inputs_of(spec, item, {"requestBody": {"$ref": "#/components/requestBodies/Note"}})
         self.assertEqual([(i.name, i.place, i.required, i.python_type) for i in found],
                          [("note_id", "path", True, "int"), ("text", "body", True, "Any")])
+
+    def test_a_method_that_could_not_run_is_left_to_a_person(self):
+        def left(name="preview", parameters=(), schema=None):
+            operation = {"operationId": "previewAgent", "parameters": list(parameters)}
+            if schema:
+                operation["requestBody"] = {"content": {"application/json": {"schema": schema}}}
+            return add_methods.usual_method({}, name, "post", "/agents/preview", {}, operation)
+
+        self.assertIn("def preview", left()[0])
+        for case in (left(name="import"), left(schema={"properties": {"other": True}}),
+                     left(parameters=[{"name": "__debug__", "in": "query", "schema": {"type": "string"}}])):
+            self.assertEqual(case[0], "")
+            self.assertIn("could not be read", case[1])
 
     def test_an_operation_in_no_section_is_left_to_a_person(self):
         spec = {"paths": {"/notes": {"post": {"operationId": "addNote"}}}}

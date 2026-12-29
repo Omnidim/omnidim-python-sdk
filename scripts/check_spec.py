@@ -101,7 +101,7 @@ def spec_routes(spec: dict) -> dict[str, dict]:
                     p["name"] for p in parameters(spec, item, op)
                     if p.get("required") and p.get("in") == "query"
                 },
-                "filters": {p["name"] for p in parameters(spec, item, op) if p.get("in") == "query"}
+                "filters": {p["name"] for p in parameters(spec, item, op) if p.get("in") in ("query", "header")}
                 if verb == "get" else None,
             }
     return out

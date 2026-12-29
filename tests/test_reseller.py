@@ -272,3 +272,11 @@ class TestUsage(unittest.TestCase):
         self.assertEqual(args, ("GET", "reseller/usage/clients/5678"))
         self.assertEqual(kwargs['params'],
                          {'date_from': '2026-09-01', 'date_to': '2026-09-15'})
+
+
+class TestCreditLogs(unittest.TestCase):
+    def test_sends_the_names_the_api_reads(self):
+        client = make_client()
+        client.reseller.credit_logs(page=2, page_size=50, start_date="2026-09-01", end_date="2026-09-30")
+        self.assertEqual(client.request.call_args.kwargs['params'], {
+            'page': 2, 'page_size': 50, 'date_from': '2026-09-01', 'date_to': '2026-09-30'})

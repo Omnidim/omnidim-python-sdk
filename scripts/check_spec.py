@@ -19,9 +19,11 @@ Usage: python scripts/check_spec.py [--spec URL_OR_PATH]
 from __future__ import annotations
 
 import argparse
+import ast
 import inspect
 import re
 import sys
+import textwrap
 import urllib.request
 
 import yaml
@@ -51,8 +53,6 @@ RESOURCES = (
 )
 
 CALL = re.compile(r'self\.client\.(get|post|put|patch|delete)\(\s*f?["\']([^"\']*)["\']')
-DICT_KEY = re.compile(r'["\']([a-zA-Z_][a-zA-Z0-9_]*)["\']\s*:')
-ITEM_SET = re.compile(r'\[["\']([a-zA-Z_][a-zA-Z0-9_]*)["\']\]\s*=')
 
 
 def load_spec(source: str) -> dict:
@@ -67,6 +67,11 @@ def normalise(verb: str, path: str) -> str:
     """A route key that matches whether the parameter is written {id} in the
     spec or f"{agent_id}" in a method body."""
     return f"{verb.upper()} " + re.sub(r"\{[^}]*\}", "*", path.strip("/"))
+
+
+def parameters(spec: dict, op: dict) -> list[dict]:
+    shared = spec.get("components", {}).get("parameters", {})
+    return [shared[p["$ref"].rsplit("/", 1)[-1]] if "$ref" in p else p for p in op.get("parameters", [])]
 
 
 def spec_routes(spec: dict) -> dict[str, dict]:
@@ -84,9 +89,11 @@ def spec_routes(spec: dict) -> dict[str, dict]:
             out[op["operationId"]] = {
                 "route": normalise(verb, path),
                 "required": set(body.get("required") or []) | {
-                    p["name"] for p in op.get("parameters", [])
+                    p["name"] for p in parameters(spec, op)
                     if p.get("required") and p.get("in") == "query"
                 },
+                "filters": {p["name"] for p in parameters(spec, op) if p.get("in") == "query"}
+                if verb == "get" else None,
             }
     return out
 
@@ -124,7 +131,11 @@ def sent_keys(fn, source: str) -> set[str] | None:
     if any(p.kind is inspect.Parameter.VAR_KEYWORD
            for p in inspect.signature(fn).parameters.values()):
         return None
-    return set(DICT_KEY.findall(source)) | set(ITEM_SET.findall(source))
+    nodes = list(ast.walk(ast.parse(textwrap.dedent(source))))
+    keys = [key for node in nodes if isinstance(node, ast.Dict) for key in node.keys]
+    keys += [target.slice for node in nodes if isinstance(node, ast.Assign)
+             for target in node.targets if isinstance(target, ast.Subscript)]
+    return {key.value for key in keys if isinstance(key, ast.Constant) and isinstance(key.value, str)}
 
 
 def main() -> int:
@@ -135,7 +146,7 @@ def main() -> int:
     ops = spec_routes(load_spec(options.spec))
     methods = sdk_methods()
 
-    missing, unaccepted = [], []
+    missing, unaccepted, ignored = [], [], []
     for op_id, info in sorted(ops.items()):
         hit = methods.get(info["route"])
         if not hit:
@@ -147,17 +158,20 @@ def main() -> int:
             continue
         for field in sorted(info["required"] - sends):
             unaccepted.append(f"{name} never sends {field!r}, required by {op_id}")
+        if info["filters"] is not None:
+            for field in sorted(sends - info["filters"]):
+                ignored.append(f"{name} sends {field!r}, which {op_id} ignores")
 
     for line in missing:
         print(f"drift: no method for {line}", file=sys.stderr)
-    for line in unaccepted:
+    for line in unaccepted + ignored:
         print(f"drift: {line}", file=sys.stderr)
 
     print(f"{len(ops)} operations, {len(ops) - len(missing) - len(DELIBERATE)} implemented, "
           f"{len(DELIBERATE)} deliberate, {len(missing)} unexplained")
 
-    if missing or unaccepted:
-        print("add the method, or add the operation to DELIBERATE with a reason",
+    if missing or unaccepted or ignored:
+        print("add the method, use the names in the spec, or add the operation to DELIBERATE with a reason",
               file=sys.stderr)
         return 1
     return 0

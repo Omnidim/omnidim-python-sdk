@@ -444,13 +444,13 @@ class Reseller():
             dict: Response containing the list of credit log entries.
         """
         params = {
-            'pageno': page,
-            'pagesize': page_size
+            'page': page,
+            'page_size': page_size
         }
         if start_date is not None:
-            params['start_date'] = start_date
+            params['date_from'] = start_date
         if end_date is not None:
-            params['end_date'] = end_date
+            params['date_to'] = end_date
         return self.client.get("reseller/credits/logs", params=params)
 
     def kyc_status(self, user_id):

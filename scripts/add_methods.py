@@ -10,12 +10,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import check_spec
+from check_spec import resolved
 
 from omnidimension import Client
 
 RETRY_KEY = "Idempotency-Key"
+VERBS = ("get", "post", "put", "patch", "delete")
 PYTHON_TYPES = {"integer": "int", "string": "str", "number": "float", "boolean": "bool",
                 "array": "List[Any]", "object": "Dict[str, Any]"}
+USED_IN_A_METHOD = {"self", "data", "params", "headers", "quote", "k", "v"}
 TYPING_IMPORT = re.compile(r"^from typing import (.+)$", re.M)
 
 
@@ -32,7 +35,8 @@ class Input:
 
     @property
     def python_type(self) -> str:
-        return PYTHON_TYPES.get(self.schema.get("type"), "Any")
+        kind = self.schema.get("type")
+        return PYTHON_TYPES.get(kind, "Any") if isinstance(kind, str) else "Any"
 
 
 @dataclass
@@ -41,17 +45,18 @@ class Result:
     by_hand: list[str] = field(default_factory=list)
 
 
-def resolved(spec: dict, schema: dict) -> dict:
-    while "$ref" in schema:
-        schema = spec["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]]
-    return schema
+def sent_content(spec: dict, operation: dict) -> dict:
+    return resolved(spec, operation.get("requestBody", {})).get("content", {})
 
 
-def inputs_of(spec: dict, operation: dict) -> list[Input]:
+def body_schema(spec: dict, operation: dict) -> dict:
+    return resolved(spec, sent_content(spec, operation).get("application/json", {}).get("schema", {}))
+
+
+def inputs_of(spec: dict, item: dict, operation: dict) -> list[Input]:
     found = [Input(p["name"], p["in"], p.get("required", False), resolved(spec, p.get("schema", {})))
-             for p in check_spec.parameters(spec, operation)]
-    content = operation.get("requestBody", {}).get("content", {})
-    body = resolved(spec, content.get("application/json", {}).get("schema", {}))
+             for p in check_spec.parameters(spec, item, operation)]
+    body = body_schema(spec, operation)
     required = set(body.get("required", []))
     found += [Input(name, "body", name in required, resolved(spec, schema))
               for name, schema in body.get("properties", {}).items()]
@@ -67,8 +72,16 @@ def method_name(resource: str, operation_id: str) -> str:
     return "_".join([word for word in words if singular(word) not in group] or words)
 
 
-def why_by_hand(spec: dict, verb: str, operation: dict, inputs: list[Input]) -> str | None:
-    content = operation.get("requestBody", {}).get("content", {})
+def why_by_hand(spec: dict, verb: str, path: str, operation: dict, inputs: list[Input]) -> str | None:
+    if not re.fullmatch(r"[a-z][A-Za-z0-9]*", operation["operationId"]):
+        return "its id is not a plain name"
+    if not re.fullmatch(r"[\w/{}.-]+", path, re.ASCII):
+        return "its path has unusual characters"
+    if sorted(re.findall(r"{([^}]*)}", path)) != sorted(i.name for i in inputs if i.place == "path"):
+        return "its path and its path inputs differ"
+    content = sent_content(spec, operation)
+    if {"allOf", "anyOf", "oneOf"} & set(body_schema(spec, operation)):
+        return "its body has more than one shape"
     if content and "application/json" not in content:
         return f"it sends {', '.join(content)}"
     if content and not any(i.place == "body" for i in inputs):
@@ -78,9 +91,11 @@ def why_by_hand(spec: dict, verb: str, operation: dict, inputs: list[Input]) -> 
     if len({i.argument for i in inputs}) < len(inputs):
         return "two inputs share a name"
     for one in inputs:
-        if one.place == "header" and one.name != RETRY_KEY:
-            return f"it reads the {one.name} header"
-        if not one.argument.isidentifier() or keyword.iskeyword(one.argument):
+        if one.place not in ("path", "query", "body") and one.name != RETRY_KEY:
+            return f"it reads the {one.name} {one.place}"
+        if one.place == "path" and one.python_type not in ("int", "str"):
+            return f"{one.name} is not a plain id"
+        if not one.argument.isidentifier() or keyword.iskeyword(one.argument) or one.argument in USED_IN_A_METHOD:
             return f"{one.name} cannot be an argument name"
         if one.place == "body" and not one.required and takes_null(one.schema):
             return f"{one.name} may be null, and None already means not sent"
@@ -136,15 +151,19 @@ def with_imports(source: str, method: str) -> str:
 
 
 def resource_of_each_section(spec: dict, methods: dict) -> dict[str, str]:
-    return {operation["tags"][0]: methods[route][0].split(".")[0]
-            for route, _, _, operation in operations(spec) if route in methods}
+    return {section_of(operation): methods[route][0].split(".")[0]
+            for route, _, _, _, operation in operations(spec) if route in methods}
+
+
+def section_of(operation: dict) -> str:
+    return next(iter(operation.get("tags", [])), "")
 
 
 def operations(spec: dict):
     for path, item in spec["paths"].items():
         for verb, operation in item.items():
-            if isinstance(operation, dict) and "operationId" in operation:
-                yield check_spec.normalise(verb, path), verb, path, operation
+            if verb in VERBS and "operationId" in operation:
+                yield check_spec.normalise(verb, path), verb, path, item, operation
 
 
 def add_missing(spec: dict) -> Result:
@@ -153,19 +172,21 @@ def add_missing(spec: dict) -> Result:
     sections = resource_of_each_section(spec, methods)
     client = Client("x" * 12)
     taken: set[str] = set()
-    for route, verb, path, operation in operations(spec):
+    for route, verb, path, item, operation in operations(spec):
         operation_id = operation["operationId"]
         if route in methods or operation_id in check_spec.DELIBERATE:
             continue
-        section = operation["tags"][0]
+        section = section_of(operation)
         if section not in sections:
             result.by_hand.append(f'{operation_id}: no class holds the "{section}" section yet')
             continue
-        inputs = inputs_of(spec, operation)
+        inputs = inputs_of(spec, item, operation)
         resource = getattr(client, sections[section])
         method_called = method_name(sections[section], operation_id)
         name = f"{sections[section]}.{method_called}"
-        reason = why_by_hand(spec, verb, operation, inputs)
+        reason = why_by_hand(spec, verb, path, operation, inputs)
+        if not reason and keyword.iskeyword(method_called):
+            reason = f"{method_called} cannot be a method name"
         if not reason and (hasattr(resource, method_called) or name in taken):
             reason = f"{name} already exists"
         if reason:

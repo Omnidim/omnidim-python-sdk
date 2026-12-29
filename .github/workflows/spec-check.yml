@@ -62,6 +62,7 @@ jobs:
             released name cannot change. The run log lists the operations that
             need a method written by hand, and why.
       - name: Check the SDK against the published spec
+        if: ${{ !cancelled() }}
         run: python scripts/check_spec.py
 
       # A red run nobody opens is how this drifted in the first place, so a

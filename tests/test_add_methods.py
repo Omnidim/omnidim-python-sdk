@@ -50,22 +50,49 @@ class TestNames(unittest.TestCase):
 
 
 class TestByHand(unittest.TestCase):
-    def reason(self, inputs, content="application/json", verb="post"):
-        return add_methods.why_by_hand({}, verb, {"requestBody": {"content": {content: {}}}}, inputs)
+    def reason(self, inputs, content="application/json", verb="post", path="/notes", operation_id="addNote", schema=None):
+        operation = {"operationId": operation_id, "requestBody": {"content": {content: {"schema": schema or {}}}}}
+        return add_methods.why_by_hand({}, verb, path, operation, inputs)
 
     def test_says_why_the_usual_method_would_be_wrong(self):
         text = Input("text", "body", True, {"type": "string"})
         for reason, inputs, more in (
             ("multipart/form-data", [text], {"content": "multipart/form-data"}),
             ("cannot send a body", [text], {"verb": "delete"}),
-            ("no named fields", [NOTE], {}),
-            ("X-Mode", [text, Input("X-Mode", "header", False, {})], {}),
+            ("no named fields", [], {}),
+            ("X-Mode header", [text, Input("X-Mode", "header", False, {})], {}),
+            ("tenant cookie", [text, Input("tenant", "cookie", True, {})], {}),
             ("cannot be an argument name", [Input("from", "body", True, {})], {}),
+            ("cannot be an argument name", [text, Input("self", "query", True, {})], {}),
+            ("cannot be an argument name", [text, Input("quote", "path", True, {"type": "string"})], {"path": "/{quote}"}),
+            ("not a plain id", [text, Input("id", "path", True, {})], {"path": "/{id}"}),
+            ("path inputs differ", [text], {"path": "/notes/{note_id}"}),
+            ("not a plain name", [text], {"operation_id": "x(self): evil()"}),
+            ("unusual characters", [text], {"path": '/notes" + evil() + "'}),
+            ("more than one shape", [text], {"schema": {"oneOf": []}}),
             ("None already means not sent", [Input("expiry", "body", False, {"type": ["string", "null"]})], {}),
             ("None already means not sent", [Input("expiry", "body", False, {"anyOf": [{"type": "null"}]})], {}),
         ):
-            self.assertIn(reason, self.reason(inputs, **more))
-        self.assertIsNone(self.reason([text, NOTE]))
+            self.assertIn(reason, self.reason(inputs, **more) or "")
+        self.assertIsNone(self.reason([text, NOTE], path="/notes/{note_id}"))
+
+
+class TestReadingTheSpec(unittest.TestCase):
+    def test_follows_references_and_shared_path_inputs(self):
+        spec = {"components": {"requestBodies": {"Note": {"content": {"application/json": {"schema": {
+            "required": ["text"], "properties": {"text": {"type": ["string", "null"]}}}}}}}}}
+        item = {"parameters": [{"name": "note_id", "in": "path", "required": True, "schema": {"type": "integer"}}]}
+        found = add_methods.inputs_of(spec, item, {"requestBody": {"$ref": "#/components/requestBodies/Note"}})
+        self.assertEqual([(i.name, i.place, i.required, i.python_type) for i in found],
+                         [("note_id", "path", True, "int"), ("text", "body", True, "Any")])
+
+    def test_an_operation_in_no_section_is_left_to_a_person(self):
+        spec = {"paths": {"/notes": {"post": {"operationId": "addNote"}}}}
+        self.assertIn("addNote", add_methods.add_missing(spec).by_hand[0])
+
+    def test_the_filter_check_sees_filters_sent_through_a_helper(self):
+        methods = add_methods.check_spec.sdk_methods()
+        self.assertLessEqual({"q", "category"}, methods["GET workflow-node-types"][1])
 
 
 if __name__ == "__main__":

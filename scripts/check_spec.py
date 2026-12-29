@@ -69,9 +69,18 @@ def normalise(verb: str, path: str) -> str:
     return f"{verb.upper()} " + re.sub(r"\{[^}]*\}", "*", path.strip("/"))
 
 
-def parameters(spec: dict, op: dict) -> list[dict]:
-    shared = spec.get("components", {}).get("parameters", {})
-    return [shared[p["$ref"].rsplit("/", 1)[-1]] if "$ref" in p else p for p in op.get("parameters", [])]
+def resolved(spec: dict, node: dict) -> dict:
+    while "$ref" in node:
+        target = spec
+        for key in node["$ref"][2:].split("/"):
+            target = target[key]
+        node = target
+    return node
+
+
+def parameters(spec: dict, item: dict, op: dict) -> list[dict]:
+    every = [resolved(spec, p) for p in (*item.get("parameters", []), *op.get("parameters", []))]
+    return list({(p["in"], p["name"]): p for p in every}.values())
 
 
 def spec_routes(spec: dict) -> dict[str, dict]:
@@ -89,10 +98,10 @@ def spec_routes(spec: dict) -> dict[str, dict]:
             out[op["operationId"]] = {
                 "route": normalise(verb, path),
                 "required": set(body.get("required") or []) | {
-                    p["name"] for p in parameters(spec, op)
+                    p["name"] for p in parameters(spec, item, op)
                     if p.get("required") and p.get("in") == "query"
                 },
-                "filters": {p["name"] for p in parameters(spec, op) if p.get("in") == "query"}
+                "filters": {p["name"] for p in parameters(spec, item, op) if p.get("in") == "query"}
                 if verb == "get" else None,
             }
     return out
@@ -135,7 +144,9 @@ def sent_keys(fn, source: str) -> set[str] | None:
     keys = [key for node in nodes if isinstance(node, ast.Dict) for key in node.keys]
     keys += [target.slice for node in nodes if isinstance(node, ast.Assign)
              for target in node.targets if isinstance(target, ast.Subscript)]
-    return {key.value for key in keys if isinstance(key, ast.Constant) and isinstance(key.value, str)}
+    named = {keyword.arg for node in nodes if isinstance(node, ast.Call)
+             and getattr(node.func, "attr", getattr(node.func, "id", "")) == "_params" for keyword in node.keywords}
+    return {key.value for key in keys if isinstance(key, ast.Constant) and isinstance(key.value, str)} | named - {None}
 
 
 def main() -> int:

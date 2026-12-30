@@ -2,6 +2,8 @@ import io
 import os
 import tempfile
 import unittest
+import warnings
+from datetime import date, datetime
 from unittest.mock import Mock, patch
 
 from omnidimension import Client
@@ -272,3 +274,38 @@ class TestUsage(unittest.TestCase):
         self.assertEqual(args, ("GET", "reseller/usage/clients/5678"))
         self.assertEqual(kwargs['params'],
                          {'date_from': '2026-09-01', 'date_to': '2026-09-15'})
+
+
+class TestCreditLogs(unittest.TestCase):
+    def test_sends_the_names_the_api_reads(self):
+        client = make_client()
+        client.reseller.credit_logs(page=2, page_size=50, start_date="2026-09-01", end_date="2026-09-30")
+        self.assertEqual(client.request.call_args.kwargs['params'], {
+            'page': 2, 'page_size': 50, 'date_from': '2026-09-01', 'date_to': '2026-09-30'})
+
+    def params(self, **asked):
+        client = make_client()
+        client.reseller.credit_logs(**asked)
+        return client.request.call_args.kwargs['params']
+
+    def test_a_plain_call_leaves_the_page_size_to_the_api(self):
+        self.assertEqual(self.params(), {'page': 1})
+
+    def test_no_page_is_the_first_page(self):
+        for page in (0, None):
+            self.assertNotIn('page', self.params(page=page))
+
+    def test_a_date_object_is_sent_as_a_day(self):
+        for day in (date(2026, 9, 1), datetime(2026, 9, 1, 13, 45)):
+            self.assertEqual(self.params(start_date=day, end_date=day),
+                             {'page': 1, 'date_from': '2026-09-01', 'date_to': '2026-09-01'})
+
+    def test_a_date_the_api_refuses_is_left_out_with_a_warning(self):
+        for day in ('2026/09/01', '2026-09-01T00:00:00Z', 20260901):
+            with self.assertWarnsRegex(UserWarning, 'YYYY-MM-DD'):
+                self.assertEqual(self.params(start_date=day), {'page': 1})
+
+    def test_an_empty_date_is_no_filter(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            self.assertEqual(self.params(start_date='', end_date=''), {'page': 1})

@@ -1,4 +1,6 @@
 import os
+import warnings
+from datetime import date, datetime
 from typing import Any, Dict, Optional
 
 
@@ -6,6 +8,19 @@ def _usage_window(month, date_from, date_to):
     """Only the window parts given: the API reads an absent period as this month."""
     window = {'month': month, 'date_from': date_from, 'date_to': date_to}
     return {k: v for k, v in window.items() if v is not None}
+
+
+def _day_filter(name: str, value: Any) -> Optional[str]:
+    if value is None or value == '':
+        return None
+    if isinstance(value, date):
+        return value.strftime('%Y-%m-%d')
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except (TypeError, ValueError):
+        warnings.warn(f"{name} was left out: it must be a date or a YYYY-MM-DD string.", stacklevel=3)
+        return None
+    return value
 
 
 class Reseller():
@@ -430,27 +445,25 @@ class Reseller():
         }
         return self.client.post("reseller/credits/revert", data=data)
 
-    def credit_logs(self, page=1, page_size=30, start_date=None, end_date=None):
+    def credit_logs(self, page=1, page_size: Optional[int] = None, start_date=None, end_date=None):
         """
         Get the credit transfer/revert log history.
 
         Args:
             page (int): Page number for pagination (default: 1).
-            page_size (int): Number of items per page (default: 30).
             start_date (str): Filter logs from this date (optional).
             end_date (str): Filter logs up to this date (optional).
 
         Returns:
             dict: Response containing the list of credit log entries.
         """
-        params = {
-            'pageno': page,
-            'pagesize': page_size
+        filters = {
+            'page': page or None,
+            'page_size': page_size or None,
+            'date_from': _day_filter('start_date', start_date),
+            'date_to': _day_filter('end_date', end_date),
         }
-        if start_date is not None:
-            params['start_date'] = start_date
-        if end_date is not None:
-            params['end_date'] = end_date
+        params = {name: value for name, value in filters.items() if value is not None}
         return self.client.get("reseller/credits/logs", params=params)
 
     def kyc_status(self, user_id):

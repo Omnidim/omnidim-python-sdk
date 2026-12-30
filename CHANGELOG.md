@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/Omnidim/omnidim-python-sdk/compare/0.8.0...0.8.1) (2026-12-30)
+
+
+### Fixed
+
+* make the credit history filters work ([#63](https://github.com/Omnidim/omnidim-python-sdk/issues/63)) ([a6ac90d](https://github.com/Omnidim/omnidim-python-sdk/commit/a6ac90d0810f0695bd55d968dbc41b18efeb1522))
+
 ## [0.8.0](https://github.com/Omnidim/omnidim-python-sdk/compare/0.7.1...0.8.0) (2026-12-24)
 
 
